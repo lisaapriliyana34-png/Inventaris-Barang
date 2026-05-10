@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCANSTOCK - Sistem Inventaris Barang</title>
+    <!-- Tailwind CSS untuk Desain Responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library QR Code Scanner -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        
+        body { 
+            background-color: #f3f4f6; 
+            min-height: 100vh; 
+            font-family: 'Inter', sans-serif; 
+        }
+        
+        #reader { 
+            width: 100%; 
+            border-radius: 20px; 
+            overflow: hidden; 
+            border: none !important; 
+            background: #000; 
+        }
+        
+        #reader button { 
+            background-color: #4F46E5 !important; 
+            color: white !important; 
+            padding: 12px 24px !important; 
+            border-radius: 12px !important; 
+            border: none !important;
+            font-weight: 600 !important;
+            margin: 15px 0 !important;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-active { 
+            color: #4F46E5; 
+            border-bottom: 4px solid #4F46E5; 
+            font-weight: 800; 
+        }
+
+        .loader { 
+            border-top-color: #4F46E5; 
+            animation: spinner 0.8s linear infinite; 
+        }
+
+        @keyframes spinner { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+
+        .app-container { 
+            max-width: 500px; 
+            margin: 0 auto; 
+            background: white; 
+            min-height: 100vh; 
+            position: relative; 
+            display: flex;
+            flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GANTI URL DI BAWAH INI DENGAN URL WEB APP ANDA -->
+    <script>
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz_XXXXXXXXXXXXXX/exec";
+    </script>
+
+    <div class="app-container shadow-2xl">
+        <header class="bg-indigo-600 text-white p-6 pt-10 shadow-lg">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight italic">SCANSTOCK</h1>
+                    <p class="text-[10px] opacity-80 uppercase tracking-[0.3em] font-bold mt-1">Inventory Management</p>
+                </div>
+                <div class="bg-white/20 p-3 rounded-2xl backdrop-blur-sm">
+                    <i class="fas fa-boxes-stacked text-2xl"></i>
+                </div>
+            </div>
+        </header>
+
+        <nav class="flex border-b border-gray-100 sticky top-0 bg-white/95 backdrop-blur-md z-50 shadow-sm">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="flex-1 py-4 text-[11px] font-black tracking-widest tab-active transition-all">
+                <i class="fas fa-chart-line block mb-1 text-lg"></i> DASHBOARD
+            </button>
+            <button onclick="switchTab('input')" id="tab-input" class="flex-1 py-4 text-[11px] font-black tracking-widest text-gray-400 transition-all">
+                <i class="fas fa-qrcode block mb-1 text-lg"></i> SCAN ITEM
+            </button>
+            <button onclick="switchTab('daftar')" id="tab-daftar" class="flex-1 py-4 text-[11px] font-black tracking-widest text-gray-400 transition-all">
+                <i class="fas fa-history block mb-1 text-lg"></i> RIWAYAT
+            </button>
+        </nav>
+
+        <main class="p-6 flex-grow pb-24">
+            <section id="sec-dashboard">
+                <div class="bg-gradient-to-br from-indigo-600 to-blue-600 rounded-[2rem] p-8 text-white shadow-xl relative overflow-hidden mb-6">
+                    <div class="absolute -right-6 -top-6 text-white opacity-10 text-9xl">
+                        <i class="fas fa-box"></i>
+                    </div>
+                    <p class="text-xs font-bold uppercase tracking-widest opacity-80 mb-1">Stok Keluar Bulan Ini</p>
+                    <h2 class="text-6xl font-black mb-6" id="dash-barang">0</h2>
+                    <button onclick="loadData()" class="bg-white/20 backdrop-blur-md border border-white/30 text-white text-[10px] px-5 py-2.5 rounded-xl font-bold hover:bg-white/40 transition">
+                        <i class="fas fa-sync-alt mr-2"></i> REFRESH DATA
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm text-center">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Hari Ini</p>
+                        <p class="text-2xl font-black text-gray-800" id="dash-today">0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm text-center">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Staff Aktif</p>
+                        <p class="text-2xl font-black text-gray-800" id="dash-users">0</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-input" class="hidden">
+                <div class="space-y-6">
+                    <div class="bg-gray-900 rounded-[2.5rem] p-6 shadow-2xl text-center">
+                        <div id="reader-container" class="hidden rounded-2xl overflow-hidden border-2 border-indigo-500/50">
+                            <div id="reader"></div>
+                            <button onclick="stopScanner()" class="mt-4 mb-2 text-red-400 text-[10px] font-black uppercase tracking-widest">
+                                <i class="fas fa-power-off mr-1"></i> MATIKAN KAMERA
+                            </button>
+                        </div>
+                        <button id="btn-start-scan" onclick="startScanner()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[1.5rem] font-black shadow-lg transition flex items-center justify-center gap-4 tracking-widest">
+                            <i class="fas fa-camera text-2xl"></i> MULAI SCAN
+                        </button>
+                    </div>
+
+                    <form id="formInput" onsubmit="submitForm(event)" class="space-y-4">
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 focus-within:border-indigo-500 transition">
+                                <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Kode Barang</label>
+                                <input type="text" id="kodeBarang" required placeholder="Hasil scan..." class="w-full bg-transparent font-bold text-gray-800 outline-none">
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 focus-within:border-indigo-500 transition">
+                                <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Nama Item</label>
+                                <input type="text" id="namaBarang" required placeholder="..." class="w-full bg-transparent font-bold text-gray-800 outline-none">
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="flex-1 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Jumlah</label>
+                                    <input type="number" id="jumlah" min="1" required class="w-full bg-transparent font-black text-gray-800 outline-none" value="1">
+                                </div>
+                                <div class="flex-1 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Nama Pengambil</label>
+                                    <input type="text" id="namaPengambil" required placeholder="..." class="w-full bg-transparent font-bold text-gray-800 outline-none">
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="tanggal">
+                        <button type="submit" id="btn-submit" class="w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-[1.5rem] font-black shadow-xl transition uppercase tracking-widest mt-4">
+                            SIMPAN DATA
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="sec-daftar" class="hidden">
+                <div id="data-list" class="space-y-4">
+                    <div class="text-center py-20">
+                        <div class="loader inline-block border-4 border-gray-200 rounded-full w-12 h-12"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 w-[85%] max-w-[350px] bg-gray-900/90 text-white px-6 py-5 rounded-[1.5rem] shadow-2xl transform translate-y-32 opacity-0 transition-all duration-500 z-[100] flex items-center">
+            <i class="fas fa-check-circle text-green-400 text-lg mr-4"></i>
+            <span id="toast-msg" class="text-xs font-black uppercase"></span>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tabId) {
+            document.getElementById('sec-dashboard').classList.add('hidden');
+            document.getElementById('sec-input').classList.add('hidden');
+            document.getElementById('sec-daftar').classList.add('hidden');
+            ['dashboard', 'input', 'daftar'].forEach(id => {
+                document.getElementById('tab-' + id).className = 'flex-1 py-4 text-[11px] font-black tracking-widest text-gray-400 transition-all';
+            });
+            document.getElementById('sec-' + tabId).classList.remove('hidden');
+            document.getElementById('tab-' + tabId).className = 'flex-1 py-4 text-[11px] font-black tracking-widest tab-active transition-all';
+            if(tabId !== 'input') stopScanner();
+            if(tabId === 'daftar' || tabId === 'dashboard') loadData();
+        }
+
+        document.getElementById('tanggal').value = new Date().toISOString().split('T')[0];
+        let scanner = null;
+
+        function startScanner() {
+            document.getElementById('reader-container').classList.remove('hidden');
+            document.getElementById('btn-start-scan').classList.add('hidden');
+            if (!scanner) {
+                scanner = new Html5Qrcode("reader");
+                scanner.start({ facingMode: "environment" }, { fps: 15, qrbox: 250 },
+                    (text) => {
+                        document.getElementById('kodeBarang').value = text;
+                        stopScanner();
+                        showToast("BERHASIL SCAN");
+                    }, (err) => {}
+                ).catch(err => {
+                    alert("Izin kamera ditolak.");
+                    stopScanner();
+                });
+            }
+        }
+
+        function stopScanner() {
+            if (scanner) {
+                scanner.stop().then(() => { scanner.clear(); scanner = null; })
+                .finally(() => {
+                    document.getElementById('reader-container').classList.add('hidden');
+                    document.getElementById('btn-start-scan').classList.remove('hidden');
+                });
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            t.classList.remove('translate-y-32', 'opacity-0');
+            setTimeout(() => t.classList.add('translate-y-32', 'opacity-0'), 3000);
+        }
+
+        async function loadData() {
+            if(WEB_APP_URL.includes("XXXXXXXX")) return;
+            const list = document.getElementById('data-list');
+            try {
+                const res = await fetch(WEB_APP_URL);
+                const data = await res.json();
+                document.getElementById('dash-barang').innerText = data.reduce((s, r) => s + (Number(r['Jumlah']) || 0), 0);
+                document.getElementById('dash-today').innerText = data.filter(r => r['Tanggal Pengambilan'] === new Date().toISOString().split('T')[0]).length;
+                document.getElementById('dash-users').innerText = [...new Set(data.map(r => r['Nama Pengambil']))].length;
+
+                list.innerHTML = '';
+                data.reverse().slice(0, 10).forEach(row => {
+                    const card = document.createElement('div');
+                    card.className = "bg-white p-5 rounded-3xl border border-gray-50 shadow-sm flex justify-between items-center";
+                    card.innerHTML = `
+                        <div>
+                            <p class="text-[8px] font-black text-indigo-500 uppercase">${row['Tanggal Pengambilan']}</p>
+                            <h4 class="font-bold text-gray-800 text-sm">${row['Nama Barang']}</h4>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase italic">Staff: ${row['Nama Pengambil']}</p>
+                        </div>
+                        <div class="bg-indigo-600 w-10 h-10 flex items-center justify-center rounded-2xl shadow-lg shadow-indigo-100">
+                            <span class="text-white font-black text-sm">${row['Jumlah']}</span>
+                        </div>`;
+                    list.appendChild(card);
+                });
+            } catch (e) { list.innerHTML = '<p class="text-center text-xs p-10 font-bold text-red-300 tracking-widest">GAGAL SYNC</p>'; }
+        }
+
+        async function submitForm(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = true;
+            btn.innerHTML = 'MENGIRIM...';
+            const body = {
+                kodeBarang: document.getElementById('kodeBarang').value,
+                namaBarang: document.getElementById('namaBarang').value,
+                tanggal: document.getElementById('tanggal').value,
+                namaPengambil: document.getElementById('namaPengambil').value,
+                jumlah: document.getElementById('jumlah').value
+            };
+            try {
+                const res = await fetch(WEB_APP_URL, { method: 'POST', body: JSON.stringify(body) });
+                const resJson = await res.json();
+                if(resJson.status === 'success') {
+                    showToast("DATA TERSIMPAN");
+                    document.getElementById('formInput').reset();
+                    switchTab('daftar');
+                }
+            } catch (e) { alert("Error Server"); }
+            finally { btn.disabled = false; btn.innerHTML = 'SIMPAN DATA'; }
+        }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>
